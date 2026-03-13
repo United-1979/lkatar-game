@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>بُن القطار | ALKATAR - مسابقة دولاب الحظ</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Cairo', sans-serif; background-color: #1a1a1a; color: #f5f5f5; scroll-behavior: smooth; overflow-x: hidden; }
+        .train-card {
+            background: linear-gradient(145deg, #2c2c2c, #1a1a1a);
+            border: 1px solid #3d3d3d;
+            transition: all 0.3s ease;
+        }
+        .gold-text { color: #d4af37; }
+        
+        .wheel-container { position: relative; width: 280px; height: 280px; margin: 20px auto; }
+        #wheelCanvas { width: 100%; height: 100%; border-radius: 50%; border: 6px solid #333; transition: transform 4s cubic-bezier(0.15, 0, 0.15, 1); }
+        .wheel-pointer { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); width: 30px; height: 35px; background: #d4af37; clip-path: polygon(50% 100%, 0 0, 100% 0); z-index: 30; }
+        
+        input { background: #222 !important; color: white !important; border: 1px solid #444 !important; transition: border 0.3s; }
+        input:focus { border-color: #d4af37 !important; outline: none; }
+
+        .loader {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #d4af37;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+            display: inline-block;
+            vertical-align: middle;
+            margin-left: 8px;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="pb-24">
+
+    <!-- Header -->
+    <header class="p-6 text-center border-b border-gray-800 bg-[#121212]">
+        <h1 class="text-4xl font-bold tracking-widest gold-text">ALKATAR</h1>
+        <p class="text-[10px] opacity-70 mt-1 uppercase tracking-[0.2em]">سجل بياناتك واربح معنا</p>
+    </header>
+
+    <main class="max-w-md mx-auto p-4">
+
+        <!-- Initial Form: Name & Phone -->
+        <section id="user-info" class="space-y-6">
+            <div class="p-6 rounded-3xl train-card border-2 border-amber-600/30 text-center">
+                <div class="text-5xl mb-4">🎫</div>
+                <h2 class="text-xl font-bold mb-2">مرحباً بك في رحلة الحظ</h2>
+                <p class="text-xs text-gray-400 mb-6">يرجى إدخال بياناتك للمشاركة في السحب</p>
+                
+                <div class="space-y-4 text-right">
+                    <div>
+                        <label class="text-[10px] text-amber-500 mr-2">الاسم الثلاثي</label>
+                        <input type="text" id="player-name" placeholder="أدخل اسمك الكامل" class="w-full p-4 rounded-xl text-center">
+                    </div>
+                    <div>
+                        <label class="text-[10px] text-amber-500 mr-2">رقم الهاتف (الواتساب)</label>
+                        <input type="tel" id="player-phone" placeholder="مثلاً 968XXXXXXXX" class="w-full p-4 rounded-xl text-center" dir="ltr">
+                    </div>
+                </div>
+
+                <button onclick="startJourney()" class="w-full mt-6 bg-amber-600 text-black py-4 rounded-xl font-bold shadow-lg">دخول التحدي</button>
+            </div>
+        </section>
+
+        <!-- Wheel Game Section -->
+        <section id="game" class="hidden text-center space-y-6">
+            <div class="p-6 rounded-2xl train-card border-amber-600 border-2">
+                <h2 class="text-xl font-bold mb-1">المشارك: <span id="display-name" class="gold-text"></span></h2>
+                <p class="text-[10px] text-gray-400 mb-4 italic">أدر الدولاب واربح جائزتك!</p>
+                
+                <div class="wheel-container">
+                    <div class="wheel-pointer"></div>
+                    <canvas id="wheelCanvas" width="500" height="500"></canvas>
+                </div>
+                
+                <button id="spinBtn" onclick="spinWheel()" class="bg-[#d4af37] text-black px-16 py-3 rounded-full font-black text-xl shadow-lg hover:scale-105 active:scale-95 transition-transform">دوران 🎡</button>
+                <div class="mt-4 flex justify-center gap-2 items-center">
+                    <span class="text-[10px] text-gray-500">الفرص المتبقية:</span>
+                    <span id="spin-tries" class="bg-zinc-800 px-3 py-1 rounded text-amber-500 font-bold">3</span>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Win Modal -->
+    <div id="modal" class="fixed inset-0 bg-black/95 flex items-center justify-center p-4 hidden z-[100] backdrop-blur-md">
+        <div class="bg-zinc-900 p-8 rounded-3xl max-w-xs w-full text-center border-2 border-amber-600 shadow-2xl">
+            <div class="text-6xl mb-4">🎊</div>
+            <h4 class="text-xl font-bold mb-2 gold-text">تهانينا!</h4>
+            <p class="text-sm text-gray-300 mb-1">لقد فزت بـ:</p>
+            <h2 id="winner-product" class="text-2xl font-black text-white mb-6">المحصول</h2>
+            
+            <p class="text-[11px] text-gray-400 mb-6 leading-relaxed">
+                اضغط على الزر أدناه لتأكيد فوزك عبر الواتساب وإرسال <b>عنوان الاستلام</b> لنا.
+            </p>
+            
+            <button id="waSubmitBtn" onclick="sendToWhatsApp()" class="w-full bg-[#25D366] text-white py-4 rounded-xl font-bold flex items-center justify-center gap-2 shadow-lg hover:brightness-110">
+                <span id="btnText">تأكيد وإرسال العنوان</span>
+                <span id="btnLoader" class="loader hidden"></span>
+            </button>
+            
+            <button onclick="tryAgain()" class="mt-4 text-xs text-gray-500 underline">إغلاق</button>
+        </div>
+    </div>
+
+    <script>
+        const products = [
+            { name: "جيشا بنما", color: "#d4af37", text: "#000", emoji: "💎" },
+            { name: "إثيوبيا قوجي", color: "#1a1a1a", text: "#d4af37", emoji: "🌸" },
+            { name: "كولومبيا ويلا", color: "#d4af37", text: "#000", emoji: "🍫" },
+            { name: "برازيل موجيانا", color: "#1a1a1a", text: "#d4af37", emoji: "🥜" },
+            { name: "كستاريكا", color: "#d4af37", text: "#000", emoji: "🍒" },
+            { name: "رواندا مويا", color: "#1a1a1a", text: "#d4af37", emoji: "🍯" }
+        ];
+
+        // رقم مسؤول استلام الجوائز
+        const adminNumber = "96879998616"; 
+
+        let playerName = "";
+        let playerPhone = "";
+        let winningProduct = "";
+        let attempts = 3;
+        let canSpin = true;
+        let currentRotation = 0;
+
+        const canvas = document.getElementById('wheelCanvas');
+        const ctx = canvas.getContext('2d');
+        const size = canvas.width;
+        const centerX = size / 2;
+        const centerY = size / 2;
+        const radius = size / 2 - 10;
+
+        function drawWheel() {
+            const step = (Math.PI * 2) / products.length;
+            products.forEach((p, i) => {
+                const angle = i * step;
+                ctx.beginPath();
+                ctx.moveTo(centerX, centerY);
+                ctx.arc(centerX, centerY, radius, angle, angle + step);
+                ctx.fillStyle = p.color;
+                ctx.fill();
+                ctx.strokeStyle = "#333";
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                ctx.save();
+                ctx.translate(centerX, centerY);
+                ctx.rotate(angle + step / 2);
+                ctx.font = "40px serif";
+                ctx.textAlign = "center";
+                ctx.fillText(p.emoji, radius * 0.7, 15);
+                ctx.fillStyle = p.text;
+                ctx.font = "bold 22px Cairo";
+                ctx.fillText(p.name, radius * 0.4, 10);
+                ctx.restore();
+            });
+        }
+
+        function startJourney() {
+            const nameInput = document.getElementById('player-name').value;
+            const phoneInput = document.getElementById('player-phone').value;
+            
+            if (nameInput.trim().length < 3) {
+                alert("يرجى إدخال اسمك الكامل");
+                return;
+            }
+            if (phoneInput.trim().length < 8) {
+                alert("يرجى إدخال رقم هاتف صحيح");
+                return;
+            }
+            
+            playerName = nameInput;
+            playerPhone = phoneInput.replace(/\D/g,''); 
+            
+            document.getElementById('display-name').innerText = playerName;
+            document.getElementById('user-info').classList.add('hidden');
+            document.getElementById('game').classList.remove('hidden');
+            drawWheel();
+        }
+
+        function spinWheel() {
+            if (!canSpin || attempts <= 0) return;
+            canSpin = false;
+            attempts--;
+            document.getElementById('spin-tries').innerText = attempts;
+            document.getElementById('spinBtn').disabled = true;
+            document.getElementById('spinBtn').classList.add('opacity-50');
+
+            const spinAngle = 1800 + Math.random() * 1800;
+            currentRotation += spinAngle;
+            canvas.style.transform = `rotate(${currentRotation}deg)`;
+
+            setTimeout(() => {
+                const actualRotation = currentRotation % 360;
+                const segmentAngle = 360 / products.length;
+                const index = Math.floor(((360 - (actualRotation % 360) + 270) % 360) / segmentAngle);
+                winningProduct = products[index].name;
+                
+                document.getElementById('winner-product').innerText = winningProduct;
+                document.getElementById('modal').classList.remove('hidden');
+                
+                canSpin = true;
+                if(attempts > 0) {
+                    document.getElementById('spinBtn').disabled = false;
+                    document.getElementById('spinBtn').classList.remove('opacity-50');
+                }
+            }, 4000);
+        }
+
+        function sendToWhatsApp() {
+            document.getElementById('btnText').innerText = "جاري فتح واتساب...";
+            document.getElementById('btnLoader').classList.remove('hidden');
+
+            const message = `مرحباً بُن القطار! 👋%0A%0Aأنا المتسابق: *${playerName}*%0Aرقم هاتفي: *${playerPhone}*%0Aلقد فزت بـ: *${winningProduct}* 🎁%0A%0Aعنوان استلام الجائزة الخاص بي هو:%0A(يرجى كتابة عنوانك هنا متبوعاً بالحي والمدينة)`;
+            
+            const whatsappUrl = `https://wa.me/${adminNumber}?text=${message}`;
+            
+            setTimeout(() => {
+                window.location.href = whatsappUrl;
+                setTimeout(() => {
+                    document.getElementById('btnText').innerText = "تأكيد وإرسال العنوان";
+                    document.getElementById('btnLoader').classList.add('hidden');
+                }, 2000);
+            }, 800);
+        }
+
+        function tryAgain() {
+            document.getElementById('modal').classList.add('hidden');
+            if (attempts <= 0) {
+                document.getElementById('spinBtn').disabled = true;
+                document.getElementById('spinBtn').innerText = "انتهت المحاولات";
+            }
+        }
+    </script>
+</body>
+</html>
